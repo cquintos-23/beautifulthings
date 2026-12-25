@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>beautiful 2026</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap">
+
+<script>
+  try { if (localStorage.getItem('night') === '1') document.documentElement.classList.add('night'); } catch {}
+</script>
+
+<style>
+  :root {
+    --bg: #f5f5f5;
+    --ink: #161616;
+    --blank: #d9d9d9;
+
+    --dim: .08;
+    --dim-match: .3;
+    --dim-out: .08;
+
+    --top: 40px;
+
+    --p: min(calc((100vh - var(--top) - 10px) / 19), calc(100vw / 33.2));
+    --gap: calc(var(--p) * .18);
+    --type: max(12px, calc(var(--p) * .325));
+    --small: max(11px, calc(var(--p) * .285));
+    --shift: calc(var(--p) * .5);
+  }
+  :root.night {
+    color-scheme: dark;
+    --bg: #161616;
+    --ink: #f5f5f5;
+    --blank: #333;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 400 var(--type)/1.3 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  button {
+    font: inherit; color: inherit; background: none; border: 0;
+    padding: 0; margin: 0; text-align: left; cursor: pointer;
+  }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .page { display: flex; height: 100vh; }
+
+  .controls {
+    flex: none;
+    width: calc(max(152px, var(--p) * 4.16) + var(--shift));
+    height: calc(var(--top) + var(--p) * 19 - var(--gap));
+    display: flex; flex-direction: column;
+  }
+  .controls-main {
+    flex: 1; min-height: 0;
+    padding: var(--top) 6px 10px 17px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .controls-main::-webkit-scrollbar { display: none; }
+  .night-row { flex: none; padding: 10px 6px 0 17px; }
+  .night-row .sub-btn { margin-bottom: -.236em; }
+  .row { height: var(--p); }
+
+  .main-btn {
+    display: block; font-weight: 700; line-height: 1.2; white-space: nowrap;
+    text-transform: uppercase; border-bottom: 1px solid var(--ink);
+  }
+  .main-btn:disabled { opacity: .3; cursor: default; }
+  .sub-btn {
+    display: block; width: fit-content; font-weight: 400; line-height: 1.2; white-space: nowrap;
+    text-transform: uppercase;
+  }
+  .sub-btn:disabled { opacity: .3; cursor: default; }
+  .about { min-height: calc(50vh - var(--p) * 4 - var(--top)); padding-bottom: calc(var(--p) * .5); }
+  .about p { display: none; margin: 10px var(--shift) 0 0; }
+  .about.open p, #about:focus-visible + p { display: block; }
+  .about .sub-btn { color: #CF3B74; border-color: currentColor; }
+  .small { font-size: var(--small); line-height: 1.3; }
+  .small button { text-decoration: underline; text-underline-offset: 2px; }
+  .transport { display: flex; gap: 10px; }
+  .filter-status { padding-top: calc(var(--p) * .3); white-space: nowrap; }
+  .filter-status button { margin-right: 6px; }
+
+  .filter { min-height: var(--p); padding-bottom: calc(var(--p) * .2); }
+  .filter-head {
+    display: flex; align-items: center; gap: 6px;
+    font-weight: 700; text-transform: uppercase; white-space: nowrap;
+    min-height: calc(var(--p) * .55);
+  }
+  .filter-head::after {
+    content: ""; flex: none; width: .8em; height: .8em; background: var(--ink);
+    --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.8'%3E%3Cpath d='M1.5 3.75 6 8.25l4.5-4.5'/%3E%3C/svg%3E");
+    -webkit-mask: var(--arrow) center / contain no-repeat;
+    mask: var(--arrow) center / contain no-repeat;
+    transition: transform .15s;
+  }
+  .filter.open .filter-head::after { transform: rotate(180deg); }
+  .option {
+    display: none; width: 100%; padding: 2px 0;
+    font-size: var(--small); line-height: 1.3;
+  }
+  .filter.open .option { display: flex; }
+  .option[aria-pressed="true"] { display: flex; font-weight: 700; }
+  .filter.has-selection .option[aria-pressed="false"] { opacity: .5; }
+  .swatch { flex: none; width: .8em; height: .8em; margin: .22em .5em 0 0; }
+
+  @media (hover: hover) {
+    #about:hover + p { display: block; }
+    .controls.controls button:hover:not(:disabled) { opacity: .8; }
+  }
+
+  .grid {
+    flex: none; align-self: flex-start;
+    display: grid;
+    grid-template-columns: repeat(20, calc(var(--p) - var(--gap)));
+    grid-auto-rows: calc(var(--p) - var(--gap));
+    gap: var(--gap);
+    margin-top: var(--top);
+  }
+  .need-csv { padding: var(--top) 20px 0 0; max-width: 420px; }
+
+  .zoomed .grid {
+    grid-template-columns: repeat(10, calc(var(--p) * 2 - var(--gap)));
+    grid-auto-rows: calc(var(--p) * 2 - var(--gap));
+    margin-bottom: var(--top);
+  }
+  .page.zoomed { height: auto; }
+  .zoomed .controls, .zoomed .day { position: sticky; top: 0; align-self: flex-start; }
+
+  .sq {
+    scroll-margin: var(--top) 0;
+    position: relative; overflow: hidden;
+    background: var(--blank);
+    transition: opacity .12s linear;
+  }
+  .sq canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+  .show-images .sq canvas { display: block; }
+
+  .grid.focused .sq,
+  .grid.filtered .sq:not(.match) { opacity: var(--dim); }
+  .grid.filtered.focused .sq.match { opacity: var(--dim-match); }
+  .grid.filtered.focused .sq:not(.match) { opacity: var(--dim-out); }
+  .grid.grid .sq.active.active.active { opacity: 1; }
+
+  .day { flex: 1; min-width: 0; padding: var(--top) 23px 10px calc(var(--p) * .82); }
+  .day-text { min-height: var(--p); display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
+  .day-date { font-weight: 700; line-height: 1.1; }
+  .day-subject { line-height: 1.2; padding-bottom: 4px; overflow-wrap: anywhere; }
+  .day-media img, .day-media video {
+    display: block; width: 100%; max-width: calc(100vh - var(--top) - 10px - var(--p) * 2);
+    aspect-ratio: 1; object-fit: cover;
+  }
+
+  @media (max-width: 760px) {
+    :root { --p: calc((100vw - 24px) / 19.82); --type: 14px; --small: 13px; }
+    .page { flex-direction: column; height: auto; padding: 0 12px 24px; }
+    .controls { display: contents; }
+    .controls-main { flex: none; width: 100%; padding: 18px 0 12px; }
+    .night-row { order: 1; padding: 24px 0 0; }
+    .about { min-height: 0; padding-bottom: 24px; }
+    .about p { margin-right: 0; }
+    .row { height: 44px; }
+    .filter { min-height: 36px; }
+    .filter-status { padding-top: 14px; }
+    .option { padding: 5px 0; }
+    .grid { margin: 0; }
+    .day { width: 100%; padding: 16px 0 0; }
+    .zoomed .day { top: auto; bottom: 0; padding: 10px 0; background: var(--bg); }
+    .zoomed .day-media { width: 45vw; }
+  }
+  @media (prefers-reduced-motion: reduce) { .sq, .filter-head::after { transition: none; } }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <div class="controls">
+   <div class="controls-main">
+    <div class="about">
+      <button class="sub-btn" id="about" aria-describedby="aboutText">What is this?</button>
+      <p class="small" id="aboutText">This is a collection of the most beautiful things I saw in 2026, one for each day. Each color represents a category, and I colored in one square every day in a notebook. Some things were photographed.</p>
+    </div>
+    <div class="row">
+      <button class="main-btn" id="play">Play through</button>
+      <div class="small transport" id="transport" hidden>
+        <button id="pause">pause</button>
+        <button id="stop">stop</button>
+      </div>
+    </div>
+    <div class="row"><button class="main-btn" id="images">Show images</button></div>
+    <div class="row"><button class="main-btn" id="zoom">Zoom IN</button></div>
+    <div class="row small filter-status">
+      <span id="filterStatus" hidden><button id="clear">clear filters</button><span id="count" aria-live="polite"></span></span>
+    </div>
+    <div id="filters"></div>
+   </div>
+   <div class="night-row"><button class="sub-btn" id="night">Night mode</button></div>
+  </div>
+
+  <div class="need-csv" id="needCSV" hidden>
+    <b>Couldn’t read <span id="csvName"></span></b>
+    <p>Open this page through a local server or your website, with the CSV in the same folder. Or choose the CSV here:</p>
+    <input type="file" id="csvPick" accept=".csv" aria-label="Choose the CSV file">
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <div class="day">
+    <div class="day-text">
+      <div class="day-date" id="date"></div>
+      <div class="day-subject" id="subject"></div>
+    </div>
+    <div class="day-media" id="media"></div>
+  </div>
+</div>
+
+<script type="module">
+const CSV_FILE = 'beautiful2026.csv';
+const MEDIA_FOLDER = 'media/';
+const PHOTO_EXTS = ['.jpeg', '.jpg'];
+const VIDEO_EXTS = ['.mov', '.MOV'];
+const PLAY_MS = 1000;
+const PLAY_VIDEO_MS = 2000;
+
+const SUBCATEGORIES = [
+  'City, Buildings, and Streets', 'Trees and Leaves', 'Water', 'Night',
+  'Snow and Rain', 'Lighting and Sky', 'Dog'
+];
+const MONTHS = ['January','February','March','April','May','June','July',
+  'August','September','October','November','December'];
+const WEEKDAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+
+const $ = id => document.getElementById(id);
+
+function parseCSV(text) {
+  const rows = [[]];
+  let cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { rows.at(-1).push(cell); cell = ''; }
+    else if (c === '\n') { rows.at(-1).push(cell); cell = ''; rows.push([]); }
+    else if (c !== '\r') cell += c;
+  }
+  rows.at(-1).push(cell);
+  const [head, ...body] = rows.filter(r => r.some(v => v.trim()));
+  return body.map(r => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] || '').trim()])));
+}
+
+async function loadCSV() {
+  try {
+    const res = await fetch(CSV_FILE, { cache: 'no-cache' });
+    if (res.ok) return await res.text();
+  } catch {}
+  $('csvName').textContent = CSV_FILE;
+  $('needCSV').hidden = false;
+  const file = await new Promise(r => { $('csvPick').onchange = e => e.target.files[0] && r(e.target.files[0]); });
+  $('needCSV').hidden = true;
+  return file.text();
+}
+
+const days = parseCSV((await loadCSV()).trim()).map(r => {
+  const [m, d] = r['Date'].split('/').map(Number);
+  return {
+    label: `${d} ${MONTHS[m - 1]}`,
+    month: MONTHS[m - 1],
+    weekday: r['Day of Week'],
+    subject: r['Subject'],
+    category: r['Category'],
+    color: r['Color'],
+    photo: r['Photo'],
+    sub: SUBCATEGORIES.filter(s => r[s])
+  };
+});
+
+const grid = $('grid');
+let hovered = null;
+let pinned = null;
+let playState = 'idle';
+let showImages = false;
+
+const filters = [
+  { name: 'Month',        options: MONTHS,   values: d => [d.month] },
+  { name: 'Day of week',  options: WEEKDAYS, values: d => [d.weekday] },
+  { name: 'Category',     options: [...new Set(days.map(d => d.category).filter(Boolean))], values: d => [d.category], swatches: true },
+  { name: 'Sub-category', options: SUBCATEGORIES, values: d => d.sub }
+];
+filters.forEach(f => {
+  f.selected = new Set();
+  f.el = document.createElement('div');
+  f.el.className = 'filter';
+  const head = document.createElement('button');
+  head.className = 'filter-head';
+  head.textContent = f.name;
+  head.setAttribute('aria-expanded', 'false');
+  head.onclick = () => {
+    const open = !f.el.classList.contains('open');
+    filters.forEach(o => {
+      o.el.classList.toggle('open', o === f && open);
+      o.el.firstChild.setAttribute('aria-expanded', o === f && open);
+    });
+  };
+  f.el.append(head);
+  f.buttons = f.options.map(opt => {
+    const b = document.createElement('button');
+    b.className = 'option';
+    b.setAttribute('aria-pressed', 'false');
+    if (f.swatches) {
+      const s = document.createElement('span');
+      s.className = 'swatch';
+      s.style.background = days.find(d => d.category === opt).color;
+      b.append(s);
+    }
+    b.append(opt);
+    b.onclick = () => {
+      f.selected.has(opt) ? f.selected.delete(opt) : f.selected.add(opt);
+      applyFilters();
+
+      const added = f.selected.has(opt);
+      if (playState !== 'playing') showMatches('smooth', d => !added || f.values(d).includes(opt));
+    };
+    f.el.append(b);
+    return b;
+  });
+  $('filters').append(f.el);
+});
+
+const filtersOn = () => filters.some(f => f.selected.size);
+
+const matches = d => filters.every(f => !f.selected.size || f.values(d).some(v => f.selected.has(v)));
+
+function applyFilters() {
+  const on = filtersOn();
+  let n = 0;
+  days.forEach((d, i) => {
+    const m = matches(d);
+    if (m) n++;
+    squares[i].classList.toggle('match', on && m);
+  });
+  grid.classList.toggle('filtered', on);
+  filters.forEach(f => {
+    f.el.classList.toggle('has-selection', f.selected.size > 0);
+    f.buttons.forEach((b, i) => b.setAttribute('aria-pressed', f.selected.has(f.options[i])));
+  });
+  $('filterStatus').hidden = !on;
+  $('count').textContent = n === 1 ? '1 day' : `${n} days`;
+  $('play').disabled = playState === 'idle' && nextToPlay(-1) === -1;
+}
+$('clear').onclick = () => { filters.forEach(f => f.selected.clear()); applyFilters(); };
+
+const squares = days.map((d, i) => {
+  const b = document.createElement('button');
+  b.className = 'sq';
+  b.dataset.i = i;
+  b.tabIndex = i ? -1 : 0;
+  b.setAttribute('aria-label', d.subject ? `${d.label}: ${d.subject}` : d.label);
+  if (d.color) b.style.background = d.color;
+  grid.append(b);
+  return b;
+});
+
+grid.addEventListener('pointerover', e => {
+  const sq = e.target.closest('.sq');
+  if (sq && e.pointerType === 'mouse') { hovered = +sq.dataset.i; render(); }
+});
+grid.addEventListener('pointerleave', () => { hovered = null; render(); });
+
+grid.addEventListener('click', e => {
+  const sq = e.target.closest('.sq');
+  if (!sq) return;
+  const i = +sq.dataset.i;
+  if (playState === 'playing') pause();
+  pinned = i;
+  roving(i);
+  render();
+});
+document.addEventListener('click', e => {
+  if (playState === 'idle' && pinned !== null && !e.target.closest('.sq, button, .day-text, .day-media')) { pinned = null; render(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { document.activeElement.blur(); stop(); return; }
+  const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: perRow(), ArrowUp: -perRow() }[e.key];
+  if (!step || !document.activeElement.classList.contains('sq')) return;
+  e.preventDefault();
+  const to = +document.activeElement.dataset.i + step;
+  if (to < 0 || to >= days.length) return;
+  if (playState === 'playing') pause();
+  hovered = null; pinned = to;
+  roving(to); squares[to].focus();
+  render();
+});
+function roving(i) {
+  squares.forEach(s => { s.tabIndex = -1; });
+  squares[i].tabIndex = 0;
+}
+
+let shown = null, showToken = 0, showDone = Promise.resolve();
+
+function render() {
+  const i = pinned ?? hovered;
+  if (i === shown) return showDone;
+  if (shown !== null) squares[shown].classList.remove('active');
+  shown = i;
+  grid.classList.toggle('focused', i !== null);
+  const token = ++showToken;
+  $('media').querySelector('video')?.pause();
+  $('media').replaceChildren();
+  $('date').textContent = i === null ? '' : days[i].label;
+  $('subject').textContent = i === null ? '' : days[i].subject;
+  if (i === null) return showDone = Promise.resolve();
+  squares[i].classList.add('active');
+
+  return showDone = (async () => {
+    if (playState !== 'playing') await wait(50);
+    if (token !== showToken) return;
+    const el = await getMedia(i);
+    if (token !== showToken || !el) return;
+    $('media').replaceChildren(el);
+    if (el.tagName === 'VIDEO') { el.currentTime = 0; el.play().catch(() => {}); }
+    return el;
+  })();
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+const noMedia = new Set();
+const recent = new Map();
+
+function loadImage(src) {
+  return new Promise(res => {
+    const el = new Image();
+    el.alt = '';
+    el.onload = () => res(el);
+    el.onerror = () => res(null);
+    el.src = src;
+  });
+}
+function loadVideo(src) {
+  return new Promise(res => {
+    const el = document.createElement('video');
+    el.muted = el.loop = el.playsInline = true;
+    el.preload = 'auto';
+    el.onloadeddata = () => res(el);
+    el.onerror = () => res(null);
+    el.src = src;
+    el.load();
+  });
+}
+async function loadMedia(i) {
+  if (!days[i].photo || noMedia.has(i)) return null;
+  const base = MEDIA_FOLDER + encodeURIComponent(days[i].photo);
+  let el = null;
+  for (const ext of PHOTO_EXTS) el = el || await loadImage(base + ext);
+  for (const ext of VIDEO_EXTS) el = el || await loadVideo(base + ext);
+  if (!el) noMedia.add(i);
+  return el;
+}
+function getMedia(i) {
+  if (noMedia.has(i)) return Promise.resolve(null);
+  const p = recent.get(i) || loadMedia(i);
+  recent.delete(i);
+  recent.set(i, p);
+  if (recent.size > 10) recent.delete(recent.keys().next().value);
+  return p;
+}
+
+const thumbDone = new Set();
+let thumbWorkers = 0;
+
+$('images').onclick = () => {
+  showImages = !showImages;
+  grid.classList.toggle('show-images', showImages);
+  $('images').textContent = showImages ? 'Show colors' : 'Show images';
+  while (showImages && thumbWorkers < 4) thumbWorker();
+};
+async function thumbWorker() {
+  thumbWorkers++;
+  while (showImages) {
+    const i = days.findIndex((_, n) => !thumbDone.has(n));
+    if (i === -1) break;
+    thumbDone.add(i);
+    try { await makeThumb(i); } catch (e) { console.warn('thumbnail', days[i].photo, e); }
+  }
+  thumbWorkers--;
+}
+async function makeThumb(i) {
+  const el = await Promise.race([loadMedia(i), wait(15000)]);
+  if (!el) return;
+  const video = el.tagName === 'VIDEO';
+  if (video) {
+    const seeked = new Promise(r => { el.onseeked = r; });
+    el.currentTime = Math.min(.1, (el.duration || 0) / 2);
+    await Promise.race([seeked, wait(1500)]);
+  }
+  const w = video ? el.videoWidth : el.naturalWidth;
+  const h = video ? el.videoHeight : el.naturalHeight;
+  const s = Math.min(w, h), size = 240;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(el, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
+  squares[i].append(c);
+  if (video) { el.onerror = null; el.removeAttribute('src'); el.load(); }
+}
+
+const page = document.querySelector('.page');
+const zoomed = () => page.classList.contains('zoomed');
+const perRow = () => zoomed() ? 10 : 20;
+
+$('zoom').onclick = () => {
+  page.classList.toggle('zoomed');
+  $('zoom').textContent = zoomed() ? 'Zoom out' : 'Zoom';
+  window.scrollTo(0, 0);
+  if (pinned !== null) keepInView(pinned, 'auto');
+  else showMatches('auto');
+};
+
+function showMatches(behavior, only = () => true) {
+  if (!zoomed() || !filtersOn()) return;
+  const hits = squares.filter((_, i) => matches(days[i]) && only(days[i]));
+  if (!hits.length) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) behavior = 'auto';
+
+  const narrow = matchMedia('(max-width: 760px)').matches;
+  const top = 0;
+  const bottom = innerHeight - (narrow ? document.querySelector('.day').offsetHeight : 0);
+  const boxes = hits.map(s => s.getBoundingClientRect());
+  const first = boxes[0].top, last = boxes.at(-1).bottom;
+  let by;
+  if (last - first <= bottom - top) by = (first + last) / 2 - (top + bottom) / 2;
+  else if (boxes.some(b => b.top >= top && b.bottom <= bottom)) return;
+  else by = first - top - 10;
+  window.scrollBy({ top: by, behavior });
+}
+
+function keepInView(i, behavior) {
+  if (!zoomed()) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) behavior = 'auto';
+  squares[i].scrollIntoView({ block: 'nearest', behavior });
+}
+
+$('about').onclick = () => {
+  if (!matchMedia('(hover: hover)').matches) $('about').parentElement.classList.toggle('open');
+};
+
+const root = document.documentElement;
+function labelNight() { $('night').textContent = root.classList.contains('night') ? 'Day mode' : 'Night mode'; }
+$('night').onclick = () => {
+  const on = root.classList.toggle('night');
+  try { localStorage.setItem('night', on ? '1' : '0'); } catch {}
+  labelNight();
+};
+labelNight();
+
+let playToken = 0;
+
+function nextToPlay(i) {
+  return days.findIndex((d, n) => n > i && d.subject && matches(d));
+}
+function setPlayState(s) {
+  playState = s;
+  playToken++;
+  $('transport').hidden = s === 'idle';
+  $('pause').textContent = s === 'paused' ? 'resume' : 'pause';
+}
+async function run(from) {
+  setPlayState('playing');
+  const token = playToken;
+  let i = from;
+  while (true) {
+    i = nextToPlay(i);
+    if (i === -1) return stop();
+    pinned = i;
+    const loading = render();
+    keepInView(i, 'smooth');
+    const upcoming = nextToPlay(i);
+    if (upcoming !== -1) getMedia(upcoming);
+    const el = await Promise.race([loading, wait(3000)]);
+    if (token !== playToken) return;
+    await wait(el?.tagName === 'VIDEO' ? PLAY_VIDEO_MS : PLAY_MS);
+    if (token !== playToken) return;
+  }
+}
+function pause() { setPlayState('paused'); render(); }
+function resume() { run(pinned ?? -1); }
+function stop() {
+  setPlayState('idle');
+  pinned = null;
+  render();
+  applyFilters();
+}
+const togglePlay = () => playState === 'playing' ? pause() : playState === 'paused' ? resume() : run(-1);
+$('play').onclick = togglePlay;
+$('pause').onclick = togglePlay;
+$('stop').onclick = stop;
+</script>
+</body>
+</html>
