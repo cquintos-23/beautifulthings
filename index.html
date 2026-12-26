@@ -224,6 +224,7 @@
 <script type="module">
 const CSV_FILE = 'beautiful2026.csv';
 const MEDIA_FOLDER = 'media/';
+const WEB_FOLDER = 'media-web/';
 const PHOTO_EXTS = ['.jpeg', '.jpg'];
 const VIDEO_EXTS = ['.mov', '.MOV'];
 const PLAY_MS = 1000;
@@ -270,6 +271,9 @@ async function loadCSV() {
   return file.text();
 }
 
+const manifestLoading = fetch(WEB_FOLDER + 'manifest.json', { cache: 'no-cache' })
+  .then(r => r.ok ? r.json() : {}).catch(() => ({}));
+
 const days = parseCSV((await loadCSV()).trim()).map(r => {
   const [m, d] = r['Date'].split('/').map(Number);
   return {
@@ -283,6 +287,8 @@ const days = parseCSV((await loadCSV()).trim()).map(r => {
     sub: SUBCATEGORIES.filter(s => r[s])
   };
 });
+
+const webExt = new Map(Object.entries(await manifestLoading));
 
 const grid = $('grid');
 let hovered = null;
@@ -414,12 +420,19 @@ function render() {
   shown = i;
   grid.classList.toggle('focused', i !== null);
   const token = ++showToken;
-  $('media').querySelector('video')?.pause();
+  cancelLoads(i);
   $('media').replaceChildren();
   $('date').textContent = i === null ? '' : days[i].label;
   $('subject').textContent = i === null ? '' : days[i].subject;
   if (i === null) return showDone = Promise.resolve();
   squares[i].classList.add('active');
+  const small = thumbURL(i);
+  if (small) {
+    const ph = new Image();
+    ph.alt = '';
+    ph.src = small;
+    $('media').replaceChildren(ph);
+  }
 
   return showDone = (async () => {
     if (playState !== 'playing') await wait(50);
@@ -436,42 +449,79 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const noMedia = new Set();
 const recent = new Map();
 
-function loadImage(src) {
+const webURL = (i, ext) => WEB_FOLDER + encodeURIComponent(days[i].photo) + ext;
+const thumbURL = i => webExt.has(days[i].photo) ? webURL(i, '.thumb.jpg') : null;
+
+function loadImage(src, signal) {
   return new Promise(res => {
+    if (signal?.aborted) return res(null);
     const el = new Image();
     el.alt = '';
     el.onload = () => res(el);
     el.onerror = () => res(null);
+    signal?.addEventListener('abort', () => {
+      if (!el.complete) { el.onload = el.onerror = null; el.src = ''; }
+      res(null);
+    });
     el.src = src;
   });
 }
-function loadVideo(src) {
+function loadVideo(src, signal) {
   return new Promise(res => {
+    if (signal?.aborted) return res(null);
     const el = document.createElement('video');
     el.muted = el.loop = el.playsInline = true;
     el.preload = 'auto';
     el.onloadeddata = () => res(el);
     el.onerror = () => res(null);
+    signal?.addEventListener('abort', () => { releaseVideo(el); res(null); });
     el.src = src;
     el.load();
   });
 }
-async function loadMedia(i) {
-  if (!days[i].photo || noMedia.has(i)) return null;
-  const base = MEDIA_FOLDER + encodeURIComponent(days[i].photo);
+function releaseVideo(el) {
+  el.onloadeddata = el.onerror = null;
+  el.pause();
+  el.removeAttribute('src');
+  el.load();
+}
+async function loadMedia(i, signal) {
+  const name = days[i].photo;
+  if (!name || noMedia.has(i)) return null;
+  const ext = webExt.get(name);
   let el = null;
-  for (const ext of PHOTO_EXTS) el = el || await loadImage(base + ext);
-  for (const ext of VIDEO_EXTS) el = el || await loadVideo(base + ext);
-  if (!el) noMedia.add(i);
+  if (ext) el = await (ext === '.mp4' ? loadVideo : loadImage)(webURL(i, ext), signal);
+  const base = MEDIA_FOLDER + encodeURIComponent(name);
+  for (const e of PHOTO_EXTS) el = el || await loadImage(base + e, signal);
+  for (const e of VIDEO_EXTS) el = el || await loadVideo(base + e, signal);
+  if (!el && !ext && !signal?.aborted) noMedia.add(i);
   return el;
 }
 function getMedia(i) {
   if (noMedia.has(i)) return Promise.resolve(null);
-  const p = recent.get(i) || loadMedia(i);
+  let entry = recent.get(i);
+  if (!entry) {
+    const abort = new AbortController();
+    entry = { abort, el: null };
+    entry.promise = loadMedia(i, abort.signal).then(el => {
+      entry.el = el;
+      if (!el && recent.get(i) === entry) recent.delete(i);
+      return el;
+    });
+  }
   recent.delete(i);
-  recent.set(i, p);
-  if (recent.size > 10) recent.delete(recent.keys().next().value);
-  return p;
+  recent.set(i, entry);
+  if (recent.size > 10) drop(recent.keys().next().value);
+  return entry.promise;
+}
+function drop(i) {
+  recent.get(i).abort.abort();
+  recent.delete(i);
+}
+function cancelLoads(keep) {
+  for (const [i, entry] of [...recent]) {
+    if (i !== keep && entry.el?.tagName !== 'IMG') drop(i);
+  }
 }
 
 const thumbDone = new Set();
@@ -489,13 +539,17 @@ async function thumbWorker() {
     const i = days.findIndex((_, n) => !thumbDone.has(n));
     if (i === -1) break;
     thumbDone.add(i);
+    await showDone;
     try { await makeThumb(i); } catch (e) { console.warn('thumbnail', days[i].photo, e); }
   }
   thumbWorkers--;
 }
 async function makeThumb(i) {
-  const el = await Promise.race([loadMedia(i), wait(15000)]);
-  if (!el) return;
+  const abort = new AbortController();
+  const small = thumbURL(i);
+  const load = async () => (small && await loadImage(small, abort.signal)) || loadMedia(i, abort.signal);
+  const el = await Promise.race([load(), wait(15000)]);
+  if (!el) return abort.abort();
   const video = el.tagName === 'VIDEO';
   if (video) {
     const seeked = new Promise(r => { el.onseeked = r; });
@@ -511,7 +565,7 @@ async function makeThumb(i) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(el, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
   squares[i].append(c);
-  if (video) { el.onerror = null; el.removeAttribute('src'); el.load(); }
+  if (video) releaseVideo(el);
 }
 
 const page = document.querySelector('.page');
