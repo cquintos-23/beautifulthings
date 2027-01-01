@@ -428,9 +428,13 @@ function render() {
   squares[i].classList.add('active');
   const small = thumbURL(i);
   if (small) {
-    const ph = new Image();
-    ph.alt = '';
-    ph.src = small;
+    let ph = thumbs.get(i);
+    if (!ph) {
+      ph = new Image();
+      ph.alt = '';
+      ph.fetchPriority = 'high';
+      ph.src = small;
+    }
     $('media').replaceChildren(ph);
   }
 
@@ -452,11 +456,12 @@ const recent = new Map();
 const webURL = (i, ext) => WEB_FOLDER + encodeURIComponent(days[i].photo) + ext;
 const thumbURL = i => webExt.has(days[i].photo) ? webURL(i, '.thumb.jpg') : null;
 
-function loadImage(src, signal) {
+function loadImage(src, signal, priority = 'auto') {
   return new Promise(res => {
     if (signal?.aborted) return res(null);
     const el = new Image();
     el.alt = '';
+    el.fetchPriority = priority;
     el.onload = () => res(el);
     el.onerror = () => res(null);
     signal?.addEventListener('abort', () => {
@@ -524,6 +529,30 @@ function cancelLoads(keep) {
   }
 }
 
+// Small versions load once, in the background, and are shared by hover and "Show images".
+const thumbs = new Map();
+const thumbLoads = new Map();
+function loadThumb(i) {
+  if (!thumbLoads.has(i)) {
+    thumbLoads.set(i, loadImage(thumbURL(i), undefined, 'low').then(el => {
+      if (el) thumbs.set(i, el);
+      return el;
+    }));
+  }
+  return thumbLoads.get(i);
+}
+function preloadThumbs() {
+  if (navigator.connection?.saveData) return;
+  const queue = days.map((_, i) => i).filter(i => thumbURL(i));
+  const worker = async () => {
+    while (queue.length) {
+      await showDone;
+      if (queue.length) await loadThumb(queue.shift());
+    }
+  };
+  for (let n = 0; n < 12; n++) worker();
+}
+
 const thumbDone = new Set();
 let thumbWorkers = 0;
 
@@ -531,7 +560,8 @@ $('images').onclick = () => {
   showImages = !showImages;
   grid.classList.toggle('show-images', showImages);
   $('images').textContent = showImages ? 'Show colors' : 'Show images';
-  while (showImages && thumbWorkers < 4) thumbWorker();
+  const most = webExt.size ? 12 : 4;
+  while (showImages && thumbWorkers < most) thumbWorker();
 };
 async function thumbWorker() {
   thumbWorkers++;
@@ -547,7 +577,7 @@ async function thumbWorker() {
 async function makeThumb(i) {
   const abort = new AbortController();
   const small = thumbURL(i);
-  const load = async () => (small && await loadImage(small, abort.signal)) || loadMedia(i, abort.signal);
+  const load = async () => (small && await loadThumb(i)) || loadMedia(i, abort.signal);
   const el = await Promise.race([load(), wait(15000)]);
   if (!el) return abort.abort();
   const video = el.tagName === 'VIDEO';
@@ -658,6 +688,8 @@ const togglePlay = () => playState === 'playing' ? pause() : playState === 'paus
 $('play').onclick = togglePlay;
 $('pause').onclick = togglePlay;
 $('stop').onclick = stop;
+
+preloadThumbs();
 </script>
 </body>
 </html>
